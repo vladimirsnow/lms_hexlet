@@ -1,3 +1,4 @@
+import { isPublicCatalogEnabled } from "@/lib/public-catalog";
 import type { MetadataRoute } from "next";
 import { getPrisma } from "@/lib/db/prisma";
 import { getSiteUrl } from "@/lib/site-url";
@@ -9,6 +10,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!isSeoIndexingEnabled()) return [];
 
   const site = getSiteUrl();
+  if (!isPublicCatalogEnabled())
+    return [
+      {
+        url: localizedSiteUrl("/", "ru", site).href,
+        alternates: { languages: localizedAlternates("/", site) },
+      },
+    ];
   const courses = await getPrisma().course.findMany({
     where: { status: "PUBLISHED", deletedAt: null },
     select: { slug: true, updatedAt: true },

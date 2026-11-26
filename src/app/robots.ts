@@ -1,3 +1,4 @@
+import { isPublicCatalogEnabled } from "@/lib/public-catalog";
 import type { MetadataRoute } from "next";
 import { getSiteUrl } from "@/lib/site-url";
 import { isSeoIndexingEnabled } from "@/lib/seo";
@@ -11,7 +12,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/api/"],
+      disallow: ["/api/", ...(!isPublicCatalogEnabled() ? ["/catalog/"] : [])],
     },
     ...(indexable ? { sitemap: new URL("/sitemap.xml", getSiteUrl()).href } : {}),
   };

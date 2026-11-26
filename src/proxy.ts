@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isPublicCatalogEnabled } from "@/lib/public-catalog";
 
 function getStorageOrigin(): string | null {
   const endpoint = process.env.S3_ENDPOINT ?? process.env.MINIO_ENDPOINT;
@@ -48,7 +49,8 @@ export function proxy(request: NextRequest) {
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDevelopment ? " 'unsafe-eval'" : ""}`,
-    `style-src 'self' 'nonce-${nonce}' 'unsafe-inline'`,
+    `style-src 'self' 'nonce-${nonce}'`,
+    "style-src-attr 'unsafe-inline'",
     `img-src 'self' blob: data:${storageOrigin ? ` ${storageOrigin}` : ""}`,
     "font-src 'self' data:",
     `connect-src ${connectSources.join(" ")}`,
@@ -65,7 +67,15 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
 
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  const closedCatalog =
+    !isPublicCatalogEnabled() &&
+    (request.nextUrl.pathname === "/catalog" || request.nextUrl.pathname.startsWith("/catalog/"));
+  const response = closedCatalog
+    ? new NextResponse("Not found", {
+        status: 404,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+      })
+    : NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
@@ -75,7 +85,7 @@ export function proxy(request: NextRequest) {
     "camera=(), microphone=(), geolocation=(), payment=()",
   );
   response.headers.set("Cross-Origin-Opener-Policy", "same-origin");
-  if (isPrivatePagePath(request.nextUrl.pathname)) {
+  if (closedCatalog || isPrivatePagePath(request.nextUrl.pathname)) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   }
   if (isHttps)

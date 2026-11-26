@@ -42,6 +42,8 @@
     "clamav:local:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local-clamav.ps1 stop",
     "clamav:local:status": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local-clamav.ps1 status",
     "e2e:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local-e2e.ps1",
+    "e2e": "node scripts/local-e2e.mjs",
+    "e2e:browser": "E2E_BROWSER=true node scripts/local-e2e.mjs",
     "accounts:bootstrap": "tsx scripts/bootstrap-accounts.ts"
   },
   "dependencies": {
@@ -78,6 +80,7 @@
     "eslint-config-next": "16.4.6",
     "minimatch": "11.0.1",
     "patch-package": "8.0.1",
+    "playwright": "1.65.1",
     "prettier": "3.9.10",
     "prisma": "7.10.1",
     "tsx": "4.23.15",

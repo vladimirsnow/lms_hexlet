@@ -38,7 +38,11 @@ const updateSchema = z.object({
   allowResubmission: z.boolean().optional(),
   status: z.enum(["DRAFT", "PUBLISHED", "CLOSED"]).optional(),
 });
-const draftSchema = z.object({ textContent: z.string().trim().max(50000).nullable().optional() });
+const draftSchema = z.object({
+  textContent: z.string().max(50000).nullable().optional(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
+});
+const submitSchema = z.object({ expectedUpdatedAt: z.iso.datetime({ offset: true }).optional() });
 const gradeSchema = z.object({
   score: z.coerce.number().min(0).max(999999.99),
   feedback: z.string().trim().max(10000).nullable().optional(),
@@ -227,6 +231,7 @@ export async function getAssignment(actor: Actor, assignmentId: string) {
                 id: true,
                 attemptNo: true,
                 textContent: true,
+                updatedAt: true,
                 status: true,
                 submittedAt: true,
                 isLate: true,
@@ -350,8 +355,6 @@ export async function createSubmissionDraft(
 ) {
   const value = parse(draftSchema, input);
   const assignment = await loadStudentAssignment(actor, assignmentId);
-  if (assignment.type === "TEXT" && !value.textContent)
-    throw new ApiError(422, "TEXT_REQUIRED", "Добавьте текст ответа.");
   if (isDeadlinePassed(assignment.dueAt) && !assignment.allowLate) {
     throw new ApiError(409, "DEADLINE_PASSED", "Срок сдачи задания истёк.");
   }
@@ -402,35 +405,65 @@ export async function updateSubmissionDraft(actor: Actor, submissionId: string, 
   if (actor.role !== "STUDENT")
     throw new ApiError(403, "FORBIDDEN", "Изменять черновик может только студент.");
   const value = parse(draftSchema, input);
-  const submission = await getPrisma().submission.findFirst({
-    where: {
-      id: submissionId,
-      studentId: actor.id,
-      status: "DRAFT",
-      assignment: {
-        status: "PUBLISHED",
-        deletedAt: null,
-        course: {
+  return getPrisma().$transaction(async (tx) => {
+    const submission = await tx.submission.findFirst({
+      where: {
+        id: submissionId,
+        studentId: actor.id,
+        status: "DRAFT",
+        assignment: {
           status: "PUBLISHED",
-          enrollments: { some: { studentId: actor.id, status: "ACTIVE" } },
+          deletedAt: null,
+          course: {
+            status: "PUBLISHED",
+            deletedAt: null,
+            enrollments: { some: { studentId: actor.id, status: "ACTIVE" } },
+          },
         },
       },
-    },
-    select: { id: true, assignment: { select: { type: true } } },
-  });
-  if (!submission) throw new ApiError(404, "SUBMISSION_NOT_FOUND", "Черновик работы не найден.");
-  if (submission.assignment.type === "TEXT" && !value.textContent)
-    throw new ApiError(422, "TEXT_REQUIRED", "Добавьте текст ответа.");
-  return getPrisma().submission.update({
-    where: { id: submissionId },
-    data: { textContent: value.textContent ?? null },
-    select: { id: true, textContent: true, status: true },
+      select: { id: true, updatedAt: true },
+    });
+    if (!submission) throw new ApiError(404, "SUBMISSION_NOT_FOUND", "Черновик работы не найден.");
+    if (
+      value.expectedUpdatedAt &&
+      submission.updatedAt.getTime() !== Date.parse(value.expectedUpdatedAt)
+    ) {
+      throw new ApiError(
+        409,
+        "DRAFT_CONFLICT",
+        "Черновик изменён в другой вкладке. Сохраните копию ответа перед обновлением страницы.",
+      );
+    }
+    const updated = await tx.submission.updateMany({
+      where: {
+        id: submission.id,
+        studentId: actor.id,
+        status: "DRAFT",
+        updatedAt: submission.updatedAt,
+      },
+      data: {
+        textContent: value.textContent ?? null,
+        updatedAt: new Date(Math.max(Date.now(), submission.updatedAt.getTime() + 1)),
+      },
+    });
+    if (!updated.count)
+      throw new ApiError(409, "DRAFT_CONFLICT", "Черновик изменён или уже отправлен.");
+    return tx.submission.findUniqueOrThrow({
+      where: { id: submission.id },
+      select: { id: true, textContent: true, status: true, updatedAt: true },
+    });
   });
 }
 
-export async function submitDraft(actor: Actor, submissionId: string, request: Request) {
+export async function submitDraft(
+  actor: Actor,
+  submissionId: string,
+  request: Request,
+  input: unknown = {},
+) {
   if (actor.role !== "STUDENT")
     throw new ApiError(403, "FORBIDDEN", "Отправить работу может только студент.");
+  const value = parse(submitSchema, input);
   return getPrisma().$transaction(async (tx) => {
     const submission = await tx.submission.findFirst({
       where: {
@@ -452,6 +485,15 @@ export async function submitDraft(actor: Actor, submissionId: string, request: R
       },
     });
     if (!submission) throw new ApiError(404, "SUBMISSION_NOT_FOUND", "Черновик работы не найден.");
+    if (
+      value.expectedUpdatedAt &&
+      submission.updatedAt.getTime() !== Date.parse(value.expectedUpdatedAt)
+    )
+      throw new ApiError(
+        409,
+        "DRAFT_CONFLICT",
+        "Черновик изменён в другой вкладке. Обновите страницу перед отправкой.",
+      );
     const hasReadyFile = submission.files.some(
       ({ file }) => file.deletedAt === null && file.uploadStatus === "READY",
     );
@@ -474,10 +516,18 @@ export async function submitDraft(actor: Actor, submissionId: string, request: R
     const isLate = isDeadlinePassed(submission.assignment.dueAt, now);
     if (isLate && !submission.assignment.allowLate)
       throw new ApiError(409, "DEADLINE_PASSED", "Срок сдачи задания истёк.");
-    const updated = await tx.submission.update({
-      where: { id: submissionId },
+    const changed = await tx.submission.updateMany({
+      where: {
+        id: submissionId,
+        studentId: actor.id,
+        status: "DRAFT",
+        updatedAt: submission.updatedAt,
+      },
       data: { status: "SUBMITTED", submittedAt: now, isLate },
     });
+    if (!changed.count)
+      throw new ApiError(409, "DRAFT_CONFLICT", "Черновик изменён или уже отправлен.");
+    const updated = await tx.submission.findUniqueOrThrow({ where: { id: submissionId } });
     await audit(
       tx,
       actor,
@@ -498,6 +548,7 @@ async function getVisibleSubmission(actor: Actor, submissionId: string) {
     select: {
       id: true,
       studentId: true,
+      status: true,
       assignment: { select: { id: true, courseId: true, status: true } },
     },
   });
@@ -507,6 +558,8 @@ async function getVisibleSubmission(actor: Actor, submissionId: string) {
       throw new ApiError(404, "SUBMISSION_NOT_FOUND", "Работа не найдена.");
     await assertCourseReadable(actor, submission.assignment.courseId);
   } else {
+    if (submission.status === "DRAFT")
+      throw new ApiError(404, "SUBMISSION_NOT_FOUND", "Работа не найдена.");
     await assertCourseManageable(actor, submission.assignment.courseId);
   }
   return submission;
@@ -546,7 +599,7 @@ export async function listAssignmentSubmissions(actor: Actor, assignmentId: stri
   const assignment = await getManageableAssignment(actor, assignmentId);
   const [submissions, enrolled] = await Promise.all([
     getPrisma().submission.findMany({
-      where: { assignmentId },
+      where: { assignmentId, status: { not: "DRAFT" } },
       orderBy: [{ studentId: "asc" }, { attemptNo: "desc" }],
       include: {
         student: { select: { id: true, name: true, email: true } },
@@ -705,12 +758,14 @@ export async function getMyGrades(actor: Actor) {
       score: true,
       feedback: true,
       gradedAt: true,
+      attemptNo: true,
       assignment: {
         select: {
           id: true,
           title: true,
           maxScore: true,
-          course: { select: { id: true, title: true, slug: true } },
+          status: true,
+          course: { select: { id: true, title: true, slug: true, status: true } },
         },
       },
     },

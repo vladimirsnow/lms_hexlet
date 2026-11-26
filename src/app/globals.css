@@ -6486,3 +6486,25 @@ summary {
 .schedule-planner small { color: #625b67; font-weight: 400; }
 @media (max-width: 760px) { .schedule-planner-grid { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .schedule-planner-filters { grid-template-columns: 1fr; } }
+
+/* Daily workflows share the existing dashboard surfaces and spacing. */
+.workflow-results { max-width: 1200px; }
+.workflow-task-filters { display: flex; flex-wrap: wrap; gap: 12px; margin-block-end: 24px; }
+.workflow-results .app-page-header { flex-wrap: wrap; gap: 16px; }
+.workflow-result-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; margin-block-end: 24px; }
+.workflow-result-filters label { display: grid; gap: 8px; flex: 1 1 200px; min-width: 0; }
+.workflow-result-filters select { width: 100%; min-height: 42px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); }
+.workflow-help { color: #5f5965; font-size: 13px; line-height: 1.6; margin-block: 12px 20px; }
+.workflow-warning { color: #a3311e; font-weight: 600; }
+.workflow-upcoming { margin-block-end: 24px; min-width: 0; }
+.student-dashboard-sidebar .workflow-upcoming { margin-block-end: 0; }
+.workflow-upcoming .admin-panel-heading { align-items: start; flex-wrap: wrap; gap: 12px; }
+.workflow-upcoming .dashboard-list li > div { min-width: 0; }
+.workflow-upcoming .dashboard-list strong { overflow-wrap: anywhere; }
+.workflow-final-results { padding: 16px; margin-block: 24px; border: 1px solid var(--line); border-radius: 10px; }
+.workflow-attempt { display: block; margin-block-start: 4px; color: #5f5965; }
+.workflow-pagination { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-block-start: 24px; }
+.workflow-draft-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.workflow-draft-editor textarea { min-height: 180px; }
+.submission-record { scroll-margin-block-start: 88px; }
+.workflow-results .gradebook-table td { white-space: normal; overflow-wrap: anywhere; max-width: 320px; }

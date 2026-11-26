@@ -476,6 +476,7 @@ export async function downloadCourseFile(actor: Actor, fileId: string) {
             some: {
               submission: {
                 ...(student ? { studentId: actor.id } : {}),
+                ...(teacher ? { status: { not: "DRAFT" } } : {}),
                 assignment: {
                   deletedAt: null,
                   course: {

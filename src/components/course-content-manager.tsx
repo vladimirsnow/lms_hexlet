@@ -57,10 +57,12 @@ export function FileUpload({
   lessonId,
   submissionId,
   locale = "ru",
+  beforeReload,
 }: {
   lessonId?: string;
   submissionId?: string;
   locale?: AppLocale | string;
+  beforeReload?: () => Promise<void>;
 }) {
   const t = getMessages(normalizeLocale(locale)).course;
   const [busy, setBusy] = useState(false);
@@ -122,6 +124,7 @@ export function FileUpload({
       await requestJson(`/api/v1/files/${upload.fileId}/complete`, "POST", {}, t.requestError);
       setMessage(t.uploaded);
       form.reset();
+      await beforeReload?.();
       window.location.reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.uploadError);

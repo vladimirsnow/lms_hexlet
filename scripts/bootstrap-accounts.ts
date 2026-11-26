@@ -1,4 +1,6 @@
 import "dotenv/config";
+import { parseArgs } from "node:util";
+import { bootstrapAdmin } from "../src/lib/setup/bootstrap";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
@@ -21,7 +23,7 @@ const prisma = new PrismaClient({
 const credentialsPath = resolve(".local-services/postgres", "bootstrap-credentials.txt");
 let credentialsFileWritten = false;
 
-const initialUsers = [
+const demoUsers = [
   {
     username: "superadmin",
     email: "superadmin@kzhexly.test",
@@ -79,6 +81,24 @@ const initialUsers = [
     lastName: "05",
   },
 ] as const;
+
+const { values } = parseArgs({
+  options: {
+    demo: { type: "boolean", default: false },
+    email: { type: "string" },
+    username: { type: "string" },
+  },
+});
+if (values.demo && (values.email || values.username))
+  throw new Error("Не совмещайте --demo с настройками рабочего администратора.");
+const initialUsers = values.demo
+  ? demoUsers
+  : [
+      bootstrapAdmin({
+        email: values.email ?? process.env.BOOTSTRAP_ADMIN_EMAIL,
+        username: values.username,
+      }),
+    ];
 
 function makeTemporaryPassword(): string {
   return randomBytes(24).toString("base64url");

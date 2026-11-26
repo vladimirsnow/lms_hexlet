@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { isPublicCatalogEnabled } from "@/lib/public-catalog";
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
 import { cookies } from "next/headers";
@@ -80,6 +82,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 }
 
 export default async function PublicCatalogPage({ searchParams }: PageProps) {
+  if (!isPublicCatalogEnabled()) notFound();
   const [params, cookieStore] = await Promise.all([searchParams, cookies()]);
   const locale = normalizeLocale(params.locale ?? cookieStore.get("lms_locale")?.value);
   const copy = getPublicCatalogMessages(locale);

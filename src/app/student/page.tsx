@@ -6,6 +6,12 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { getPrisma } from "@/lib/db/prisma";
 import { getMessages, normalizeLocale } from "@/lib/i18n";
+import { StudentTaskList } from "@/components/student-task-list";
+import { UpcomingClasses } from "@/components/upcoming-classes";
+import { getWorkflowCopy } from "@/lib/workflow-copy";
+import { getStudentResults } from "@/server/services/student-results";
+import { getStudentWorkload } from "@/server/services/student-workload";
+import { getUpcomingClasses } from "@/server/services/upcoming-classes";
 import { isUserRole } from "@/server/policies/users";
 
 export const dynamic = "force-dynamic";
@@ -19,9 +25,18 @@ export default async function StudentHomePage() {
   const copy = getMessages(locale).dashboard.student;
   const dateLocale = locale === "ru" ? "ru-RU" : locale === "kk" ? "kk-KZ" : "en-US";
 
+  const t = getWorkflowCopy(locale);
+  const actor = {
+    id: session.user.id,
+    name: session.user.name,
+    email: session.user.email,
+    role: session.user.role,
+    status: "ACTIVE" as const,
+    mustChangePassword: false,
+  };
   const prisma = getPrisma();
   const now = new Date();
-  const [courses, upcomingAssignments, recentGrades] = await Promise.all([
+  const [courses, workload, results, classes] = await Promise.all([
     prisma.course.findMany({
       where: {
         status: "PUBLISHED",
@@ -36,44 +51,13 @@ export default async function StudentHomePage() {
       },
       orderBy: { title: "asc" },
     }),
-    prisma.assignment.findMany({
-      where: {
-        status: "PUBLISHED",
-        deletedAt: null,
-        OR: [{ dueAt: null }, { dueAt: { gte: now } }],
-        course: {
-          status: "PUBLISHED",
-          deletedAt: null,
-          enrollments: { some: { studentId: session.user.id, status: "ACTIVE" } },
-        },
-      },
-      select: {
-        id: true,
-        title: true,
-        dueAt: true,
-        course: { select: { title: true } },
-        submissions: {
-          where: { studentId: session.user.id },
-          orderBy: { attemptNo: "desc" },
-          take: 1,
-          select: { status: true },
-        },
-      },
-      orderBy: [{ dueAt: "asc" }, { title: "asc" }],
-      take: 5,
-    }),
-    prisma.submission.findMany({
-      where: { studentId: session.user.id, status: "GRADED" },
-      select: {
-        id: true,
-        score: true,
-        gradedAt: true,
-        assignment: { select: { title: true, course: { select: { title: true } } } },
-      },
-      orderBy: { gradedAt: "desc" },
-      take: 5,
-    }),
+    getStudentWorkload(actor, now),
+    getStudentResults(actor),
+    getUpcomingClasses(actor, now),
   ]);
+
+  const upcomingAssignments = workload.tasks.slice(0, 8);
+  const recentGrades = results.slice(0, 5);
 
   return (
     <AppShell
@@ -115,8 +99,8 @@ export default async function StudentHomePage() {
               <BookOpen aria-hidden="true" size={18} />
             </span>
             <div>
-              <strong>{courses.length}</strong>
-              <span>{copy.courses}</span>
+              <strong>{workload.pending}</strong>
+              <span>{t.toDo}</span>
             </div>
           </article>
           <article>
@@ -124,8 +108,8 @@ export default async function StudentHomePage() {
               <CalendarDays aria-hidden="true" size={18} />
             </span>
             <div>
-              <strong>{upcomingAssignments.length}</strong>
-              <span>{copy.upcoming}</span>
+              <strong>{workload.overdue}</strong>
+              <span>{t.overdue}</span>
             </div>
           </article>
           <article>
@@ -133,8 +117,8 @@ export default async function StudentHomePage() {
               <ClipboardCheck aria-hidden="true" size={18} />
             </span>
             <div>
-              <strong>{recentGrades.length}</strong>
-              <span>{copy.recentGrades}</span>
+              <strong>{workload.awaiting}</strong>
+              <span>{t.awaiting}</span>
             </div>
           </article>
         </section>
@@ -144,40 +128,21 @@ export default async function StudentHomePage() {
             <div className="admin-panel-heading">
               <div>
                 <p className="eyebrow">{copy.next}</p>
-                <h2>{copy.upcoming}</h2>
+                <h2>{t.tasks}</h2>
               </div>
-              <Link className="admin-inline-link" href="/student/grades">
-                {copy.gradebook}
+              <Link className="admin-inline-link" href="/student/tasks">
+                {t.tasks}
               </Link>
             </div>
             {upcomingAssignments.length ? (
-              <ul className="dashboard-list">
-                {upcomingAssignments.map((assignment) => (
-                  <li key={assignment.id}>
-                    <div>
-                      <strong>{assignment.title}</strong>
-                      <span>
-                        {assignment.course.title}
-                        {assignment.dueAt
-                          ? ` · ${copy.deadline} ${assignment.dueAt.toLocaleString(dateLocale, { timeZone: "Asia/Almaty", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}`
-                          : copy.deadlineMissing}
-                      </span>
-                    </div>
-                    <Link href={`/assignments/${assignment.id}`}>
-                      {assignment.submissions[0]?.status === "SUBMITTED" ||
-                      assignment.submissions[0]?.status === "GRADED"
-                        ? copy.open
-                        : copy.complete}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <StudentTaskList tasks={upcomingAssignments} locale={locale} />
             ) : (
-              <p className="admin-empty-state">{copy.noAssignments}</p>
+              <p className="admin-empty-state">{t.noTasks}</p>
             )}
           </section>
 
           <div className="student-dashboard-sidebar">
+            <UpcomingClasses classes={classes} locale={locale} />
             <section className="admin-panel student-dashboard-panel">
               <div className="admin-panel-heading">
                 <div>
@@ -221,29 +186,34 @@ export default async function StudentHomePage() {
               <div className="admin-panel-heading">
                 <div>
                   <p className="eyebrow">{copy.results}</p>
-                  <h2>{copy.recentGrades}</h2>
+                  <h2>{t.latest}</h2>
                 </div>
               </div>
               {recentGrades.length ? (
                 <ul className="dashboard-list student-grade-list">
                   {recentGrades.map((submission) => (
-                    <li key={submission.id}>
+                    <li key={`${submission.kind}:${submission.id}`}>
                       <div>
-                        <strong>{submission.assignment.title}</strong>
+                        <strong>{submission.title ?? t.kind[submission.kind]}</strong>
                         <span>
-                          {submission.assignment.course.title}
-                          {submission.gradedAt
-                            ? ` · ${submission.gradedAt.toLocaleDateString(dateLocale, { timeZone: "Asia/Almaty", day: "2-digit", month: "short" })}`
-                            : ""}
+                          {submission.courseTitle}
+                          {` · ${new Date(submission.date).toLocaleDateString(dateLocale, { timeZone: "Asia/Almaty", day: "2-digit", month: "short" })}`}
+                          {` · ${t.kind[submission.kind]}`}
                         </span>
                       </div>
-                      <b>{submission.score?.toString() ?? "—"}</b>
+                      <b>
+                        {submission.label ??
+                          `${submission.score?.toLocaleString(dateLocale) ?? "—"} / ${submission.maxScore ?? "—"}`}
+                      </b>
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="admin-empty-state">{copy.noGrades}</p>
               )}
+              <Link className="admin-inline-link" href="/student/grades">
+                {t.openResults}
+              </Link>
             </section>
           </div>
         </div>

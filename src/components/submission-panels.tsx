@@ -2,7 +2,8 @@
 
 import { apiFetch } from "@/lib/api-fetch";
 import { useState, type FormEvent } from "react";
-import { FileUpload } from "@/components/course-content-manager";
+import { DraftSubmissionEditor } from "@/components/draft-submission-editor";
+import { getWorkflowCopy } from "@/lib/workflow-copy";
 import { getMessages, normalizeLocale, type AppLocale } from "@/lib/i18n";
 
 type SubmissionFile = {
@@ -12,6 +13,7 @@ type StudentSubmission = {
   id: string;
   attemptNo: number;
   textContent: string | null;
+  updatedAt: string;
   status: string;
   submittedAt: string | null;
   isLate: boolean;
@@ -76,7 +78,7 @@ function StudentAttempt({
           </strong>
         ) : null}
       </div>
-      {submission.textContent ? (
+      {submission.status !== "DRAFT" && submission.textContent ? (
         <div className="submission-answer">{submission.textContent}</div>
       ) : null}
       {submission.files.map(({ file }) => (
@@ -124,46 +126,20 @@ export function StudentSubmissionPanel({
       assignment.allowResubmission &&
       latest.attemptNo < assignment.maxAttempts);
 
-  async function saveDraft(event: FormEvent<HTMLFormElement>) {
+  async function startDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const content = String(new FormData(form).get("textContent") ?? "");
     setBusy(true);
     setError("");
     try {
-      if (draft)
-        await mutate(
-          `/api/v1/submissions/${draft.id}`,
-          "PATCH",
-          { textContent: content || null },
-          t.operationError,
-        );
-      else
-        await mutate(
-          `/api/v1/assignments/${assignment.id}/submissions`,
-          "POST",
-          {
-            textContent: content || null,
-          },
-          t.operationError,
-        );
+      await mutate(
+        `/api/v1/assignments/${assignment.id}/submissions`,
+        "POST",
+        { textContent: null },
+        t.operationError,
+      );
       window.location.reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.draftError);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submit() {
-    if (!draft) return;
-    setBusy(true);
-    setError("");
-    try {
-      await mutate(`/api/v1/submissions/${draft.id}/submit`, "POST", {}, t.operationError);
-      window.location.reload();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t.submitError);
     } finally {
       setBusy(false);
     }
@@ -195,46 +171,15 @@ export function StudentSubmissionPanel({
         <p className="course-material-empty">{t.notStarted}</p>
       )}
       {draft ? (
-        <>
-          <form className="submission-draft-form" onSubmit={saveDraft}>
-            {assignment.type !== "FILE" ? (
-              <label>
-                {t.answer}
-                <textarea
-                  name="textContent"
-                  defaultValue={draft.textContent ?? ""}
-                  maxLength={50000}
-                  placeholder={t.answerPlaceholder}
-                />
-              </label>
-            ) : null}
-            <button className="button button-secondary" disabled={busy} type="submit">
-              {busy ? t.saving : t.saveDraft}
-            </button>
-          </form>
-          {assignment.type !== "TEXT" ? (
-            <FileUpload submissionId={draft.id} locale={appLocale} />
-          ) : null}
-          <div className="submission-draft-actions">
-            <button
-              className="button button-primary"
-              disabled={busy}
-              type="button"
-              onClick={submit}
-            >
-              {busy ? t.sending : t.submit}
-            </button>
-            <small>{t.lockedAfterSubmit}</small>
-          </div>
-        </>
+        <DraftSubmissionEditor
+          key={draft.id}
+          draft={draft}
+          type={assignment.type}
+          locale={appLocale}
+        />
       ) : mayCreate ? (
-        <form className="submission-draft-form" onSubmit={saveDraft}>
-          {assignment.type !== "FILE" ? (
-            <label>
-              {t.answer}
-              <textarea name="textContent" maxLength={50000} placeholder={t.answerPlaceholder} />
-            </label>
-          ) : null}
+        <form className="submission-draft-form" onSubmit={startDraft}>
+          <p className="workflow-help">{getWorkflowCopy(appLocale).draftIntro}</p>
           <button className="button button-primary" disabled={busy} type="submit">
             {busy ? t.creating : attempts.length ? t.resubmit : t.start}
           </button>
@@ -309,7 +254,7 @@ function SubmissionReview({
   }
 
   return (
-    <article className="submission-record">
+    <article className="submission-record" id={`submission-${submission.id}`}>
       <div className="submission-record-heading">
         <div>
           <h3>{submission.student.name}</h3>

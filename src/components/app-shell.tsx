@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getWorkflowCopy } from "@/lib/workflow-copy";
 import {
   Activity,
   Bell,
@@ -28,6 +29,7 @@ interface AppShellProps {
     | "academic"
     | "schedule"
     | "grades"
+    | "tasks"
     | "announcements"
     | "notifications";
   children: ReactNode;
@@ -88,6 +90,18 @@ export function AppShell({ name, role, locale, active, children }: AppShellProps
         ]
       : [
           { href: "/student", label: messages.navOverview, key: "overview", icon: LayoutDashboard },
+          {
+            href: "/student/tasks",
+            label: getWorkflowCopy(appLocale).tasks,
+            key: "tasks",
+            icon: BookOpen,
+          },
+          {
+            href: "/student/grades",
+            label: messages.dashboard.student.grades,
+            key: "grades",
+            icon: ClipboardList,
+          },
           { href: "/schedule", label: messages.navSchedule, key: "schedule", icon: CalendarDays },
           {
             href: "/announcements",

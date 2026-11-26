@@ -1,3 +1,4 @@
+import { isPublicCatalogEnabled } from "@/lib/public-catalog";
 import { cache } from "react";
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
@@ -72,6 +73,7 @@ const getPublishedCourse = cache(
 );
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
+  if (!isPublicCatalogEnabled()) notFound();
   const [{ slug }, query, cookieStore] = await Promise.all([params, searchParams, cookies()]);
   const locale = normalizeLocale(query.locale ?? cookieStore.get("lms_locale")?.value);
   const course = await getPublishedCourse(slug);
@@ -102,6 +104,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 }
 
 export default async function PublicCoursePage({ params, searchParams }: PageProps) {
+  if (!isPublicCatalogEnabled()) notFound();
   const [{ slug }, query, cookieStore] = await Promise.all([params, searchParams, cookies()]);
   const locale = normalizeLocale(query.locale ?? cookieStore.get("lms_locale")?.value);
   const copy = getPublicCatalogMessages(locale);

@@ -8,6 +8,10 @@ const envSchema = z
     VERCEL_BRANCH_URL: z.string().trim().optional(),
     VERCEL_PROJECT_PRODUCTION_URL: z.string().trim().optional(),
     APP_URL: z.string().url().default("http://127.0.0.1:3000"),
+    PUBLIC_CATALOG_ENABLED: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((value) => value === "true"),
     SEO_INDEXING_ENABLED: z
       .enum(["true", "false"])
       .default("false")

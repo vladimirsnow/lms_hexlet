@@ -2,11 +2,14 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CalendarDays, ClipboardList, ListFilter, ArrowUpRight } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import type { Prisma } from "../../../generated/prisma/client";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { getPrisma } from "@/lib/db/prisma";
 import { getMessages, normalizeLocale } from "@/lib/i18n";
+import { getWorkflowCopy } from "@/lib/workflow-copy";
+import { UpcomingClasses } from "@/components/upcoming-classes";
+import { getUpcomingClasses } from "@/server/services/upcoming-classes";
+import { getTeacherReviewQueue } from "@/server/services/teacher-review";
 import { isUserRole } from "@/server/policies/users";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +29,15 @@ export default async function TeacherHomePage({
   const requestedGroupId = (await searchParams).groupId;
   const groupFilterId = Array.isArray(requestedGroupId) ? requestedGroupId[0] : requestedGroupId;
 
+  const t = getWorkflowCopy(locale);
+  const actor = {
+    id: session.user.id,
+    name: session.user.name,
+    email: session.user.email,
+    role: "TEACHER" as const,
+    status: "ACTIVE" as const,
+    mustChangePassword: false,
+  };
   const prisma = getPrisma();
   const groups = await prisma.studyGroup.findMany({
     where: {
@@ -46,27 +58,7 @@ export default async function TeacherHomePage({
     select: { id: true, name: true },
   });
   const selectedGroupId = groups.some((group) => group.id === groupFilterId) ? groupFilterId : "";
-  const reviewWhere: Prisma.SubmissionWhereInput = {
-    status: { in: ["SUBMITTED", "RESUBMISSION_REQUIRED"] },
-    assignment: {
-      deletedAt: null,
-      course: { teacherAssignments: { some: { teacherId: session.user.id } }, deletedAt: null },
-    },
-    ...(selectedGroupId
-      ? {
-          student: { groupMemberships: { some: { groupId: selectedGroupId, leftAt: null } } },
-          assignment: {
-            deletedAt: null,
-            course: {
-              teacherAssignments: { some: { teacherId: session.user.id } },
-              deletedAt: null,
-              enrollments: { some: { groupId: selectedGroupId, status: "ACTIVE" } },
-            },
-          },
-        }
-      : {}),
-  };
-  const [courses, pendingReview, recentSubmissions] = await Promise.all([
+  const [courses, review, classes] = await Promise.all([
     prisma.course.findMany({
       where: {
         deletedAt: null,
@@ -85,19 +77,12 @@ export default async function TeacherHomePage({
       },
       orderBy: { title: "asc" },
     }),
-    prisma.submission.count({ where: reviewWhere }),
-    prisma.submission.findMany({
-      where: reviewWhere,
-      select: {
-        id: true,
-        submittedAt: true,
-        student: { select: { name: true } },
-        assignment: { select: { id: true, title: true, course: { select: { title: true } } } },
-      },
-      orderBy: { submittedAt: "asc" },
-      take: 6,
-    }),
+    getTeacherReviewQueue(actor, selectedGroupId || undefined),
+    getUpcomingClasses(actor),
   ]);
+
+  const pendingReview = review.total;
+  const recentSubmissions = review.items;
 
   return (
     <AppShell
@@ -116,14 +101,14 @@ export default async function TeacherHomePage({
             <p>{copy.intro}</p>
             <div className="teacher-home-hero-actions">
               <Link className="button button-primary" href="/teacher/grades">
-                <ClipboardList aria-hidden="true" size={17} /> Открыть журнал оценок
+                <ClipboardList aria-hidden="true" size={17} /> {t.openJournal}
               </Link>
               <Link className="button button-muted" href="/schedule">
-                <CalendarDays aria-hidden="true" size={17} /> Расписание
+                <CalendarDays aria-hidden="true" size={17} /> {t.openSchedule}
               </Link>
             </div>
           </div>
-          <div className="teacher-home-hero-stats" aria-label="Сводка преподавателя">
+          <div className="teacher-home-hero-stats" aria-label={t.teacherSummary}>
             <div>
               <strong>{courses.length}</strong>
               <span>{copy.assignedCourses}</span>
@@ -134,10 +119,65 @@ export default async function TeacherHomePage({
             </div>
             <div>
               <strong>{groups.length}</strong>
-              <span>Доступных групп</span>
+              <span>{t.groups}</span>
             </div>
           </div>
         </header>
+        <section className="role-dashboard-grid teacher-dashboard-grid">
+          <div className="admin-panel">
+            <div className="admin-panel-heading">
+              <div>
+                <p className="eyebrow">{copy.review}</p>
+                <h2>{t.reviewQueue}</h2>
+              </div>
+              <span className="users-total">
+                {pendingReview} {copy.awaiting}
+              </span>
+              <details className="dashboard-group-menu">
+                <summary aria-label={t.filterGroup}>
+                  <ListFilter aria-hidden="true" size={17} />
+                </summary>
+                <form action="/teacher" method="get">
+                  <label>
+                    {t.group}
+                    <select name="groupId" defaultValue={selectedGroupId}>
+                      <option value="">{t.allGroups}</option>
+                      {groups.map((group) => (
+                        <option key={group.id} value={group.id}>
+                          {group.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button className="button button-primary" type="submit">
+                    {t.show}
+                  </button>
+                </form>
+              </details>
+            </div>
+            {recentSubmissions.length ? (
+              <ul className="dashboard-list">
+                {recentSubmissions.map((submission) => (
+                  <li key={`${submission.kind}:${submission.id}`}>
+                    <div>
+                      <strong>{submission.title}</strong>
+                      <span>
+                        {submission.student} · {submission.courseTitle} · {t.kind[submission.kind]}
+                        {submission.submittedAt
+                          ? ` · ${submission.submittedAt.toLocaleDateString(dateLocale, { timeZone: "Asia/Almaty", day: "2-digit", month: "short" })}`
+                          : ""}
+                      </span>
+                    </div>
+                    <Link href={submission.href}>{copy.check}</Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="admin-empty-state">{t.noReview}</p>
+            )}
+          </div>
+          <UpcomingClasses classes={classes} locale={locale} teacher />
+        </section>
         <section className="admin-panel">
           <div className="admin-panel-heading">
             <div>
@@ -174,68 +214,6 @@ export default async function TeacherHomePage({
           ) : (
             <p className="admin-empty-state">{copy.noCourses}</p>
           )}
-        </section>
-        <section className="role-dashboard-grid teacher-dashboard-grid">
-          <div className="admin-panel">
-            <div className="admin-panel-heading">
-              <div>
-                <p className="eyebrow">{copy.review}</p>
-                <h2>{copy.reviewQueue}</h2>
-              </div>
-              <span className="users-total">
-                {pendingReview} {copy.awaiting}
-              </span>
-              <details className="dashboard-group-menu">
-                <summary aria-label="Выбрать группу для проверки работ">
-                  <ListFilter aria-hidden="true" size={17} />
-                </summary>
-                <form action="/teacher" method="get">
-                  <label>
-                    Группа
-                    <select name="groupId" defaultValue={selectedGroupId}>
-                      <option value="">Все группы</option>
-                      {groups.map((group) => (
-                        <option key={group.id} value={group.id}>
-                          {group.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button className="button button-primary" type="submit">
-                    Показать
-                  </button>
-                </form>
-              </details>
-            </div>
-            {recentSubmissions.length ? (
-              <ul className="dashboard-list">
-                {recentSubmissions.map((submission) => (
-                  <li key={submission.id}>
-                    <div>
-                      <strong>{submission.assignment.title}</strong>
-                      <span>
-                        {submission.student.name} · {submission.assignment.course.title}
-                        {submission.submittedAt
-                          ? ` · ${submission.submittedAt.toLocaleDateString(dateLocale, { timeZone: "Asia/Almaty", day: "2-digit", month: "short" })}`
-                          : ""}
-                      </span>
-                    </div>
-                    <Link href={`/assignments/${submission.assignment.id}`}>{copy.check}</Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="admin-empty-state">{copy.noSubmissions}</p>
-            )}
-          </div>
-          <div className="admin-panel dashboard-summary-panel">
-            <p className="eyebrow">{copy.workload}</p>
-            <strong>{courses.length}</strong>
-            <span>{copy.assignedCourses}</span>
-            <Link className="admin-inline-link" href="/schedule">
-              {copy.openSchedule}
-            </Link>
-          </div>
         </section>
       </div>
     </AppShell>
