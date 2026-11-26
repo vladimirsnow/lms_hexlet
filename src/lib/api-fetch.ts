@@ -3,12 +3,12 @@
 let cachedCsrfToken: string | null = null;
 let csrfRequest: Promise<string> | null = null;
 
-export function invalidateCsrfToken(): void {
+function invalidateCsrfToken(): void {
   cachedCsrfToken = null;
   csrfRequest = null;
 }
 
-export async function refreshCsrfToken(): Promise<string> {
+async function refreshCsrfToken(): Promise<string> {
   invalidateCsrfToken();
   const response = await fetch("/api/v1/security/csrf", {
     cache: "no-store",

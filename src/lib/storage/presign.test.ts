@@ -52,4 +52,18 @@ describe("presigned storage uploads", () => {
     expect(upload.fields["X-Amz-Credential"]).toContain("/eu-west-2/s3/aws4_request");
     expect(policy.conditions).toContainEqual(["content-length-range", 1, 1024]);
   });
+
+  it.each(["post", "put"] as const)(
+    "signs %s uploads for the browser's public endpoint",
+    async (mode) => {
+      vi.stubEnv("S3_PUBLIC_URL", "https://files.college.example");
+      const { createPresignedUpload } = await loadPresign(mode);
+      const upload = await createPresignedUpload(input);
+      const url = new URL(upload.url);
+
+      expect(url.origin).toBe("https://files.college.example");
+      expect(url.pathname).toBe(mode === "put" ? "/lms-private/course-id/file-id" : "/lms-private");
+      expect(upload.method).toBe(mode.toUpperCase());
+    },
+  );
 });

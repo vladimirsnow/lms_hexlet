@@ -2,7 +2,6 @@ import { ApiError } from "@/lib/http/api-error";
 
 export const userRoles = ["SUPER_ADMIN", "ADMIN", "TEACHER", "STUDENT"] as const;
 export type UserRole = (typeof userRoles)[number];
-export type ManageableUserRole = Exclude<UserRole, "SUPER_ADMIN">;
 export type UserStatus = "ACTIVE" | "BLOCKED" | "ARCHIVED";
 
 export function isUserRole(value: string): value is UserRole {

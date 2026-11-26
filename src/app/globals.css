@@ -2608,21 +2608,6 @@ h2 {
     transition: none;
   }
 }
-.course-card-copy-action {
-  display: contents;
-}
-.course-card-copy-action .button {
-  padding: 7px 10px;
-  font-size: 10px;
-}
-.course-copy-feedback {
-  width: 100%;
-  color: var(--purple);
-  font-size: 11px;
-}
-.course-copy-error {
-  color: #9f2720;
-}
 .course-detail {
   max-width: 860px;
 }

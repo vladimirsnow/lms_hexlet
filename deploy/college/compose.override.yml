@@ -1,0 +1,35 @@
+# Run from the repository root with --env-file deploy/college/.env.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+
+  migrate:
+    build:
+      context: .
+      target: builder
+    env_file: ${LMS_ENV_FILE:-deploy/college/.env}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DIRECT_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    command: ["npm", "run", "db:deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    environment:
+      S3_PUBLIC_URL: https://${STORAGE_DOMAIN}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  caddy:
+    volumes:
+      - ./deploy/college/Caddyfile:/etc/caddy/Caddyfile:ro

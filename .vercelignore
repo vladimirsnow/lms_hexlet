@@ -1,6 +1,9 @@
 .env
 .env.*
 !.env.example
+deploy/college/.env
+deploy/college/.env.*
+!deploy/college/.env.example
 .local-services/
 backups/
 *.dump

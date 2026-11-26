@@ -3,7 +3,7 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     command: ["postgres", "-c", "timezone=UTC"]
-    env_file: .env
+    env_file: ${LMS_ENV_FILE:-.env}
     environment:
       TZ: UTC
     ports:
@@ -26,7 +26,7 @@ services:
         MINIO_VERSION: RELEASE.2025-10-15T17-29-55Z
     restart: unless-stopped
     command: server /data --console-address ":9001"
-    env_file: .env
+    env_file: ${LMS_ENV_FILE:-.env}
     environment:
       TZ: Asia/Almaty
     ports:
@@ -43,7 +43,7 @@ services:
       target: mc
       args:
         MC_VERSION: RELEASE.2025-08-13T08-35-41Z
-    env_file: .env
+    env_file: ${LMS_ENV_FILE:-.env}
     environment:
       MC_CONFIG_DIR: /tmp/mc-config
     entrypoint: ["/bin/sh", "-c"]
@@ -72,7 +72,7 @@ services:
       args:
         MC_VERSION: RELEASE.2025-08-13T08-35-41Z
     profiles: ["tools"]
-    env_file: .env
+    env_file: ${LMS_ENV_FILE:-.env}
     entrypoint: ["/bin/sh", "-c"]
     command: ["sleep infinity"]
 
@@ -90,9 +90,11 @@ services:
       - clamav_data:/var/lib/clamav
 
   web:
-    build: .
+    build:
+      context: .
+      target: runner
     restart: unless-stopped
-    env_file: .env
+    env_file: ${LMS_ENV_FILE:-.env}
     environment:
       NODE_ENV: production
       FILE_SCAN_REQUIRED: "true"
@@ -126,7 +128,7 @@ services:
       context: .
       target: worker
     restart: unless-stopped
-    env_file: .env
+    env_file: ${LMS_ENV_FILE:-.env}
     environment:
       NODE_ENV: production
       FILE_SCAN_REQUIRED: "true"
@@ -143,7 +145,7 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
-    env_file: .env
+    env_file: ${LMS_ENV_FILE:-.env}
     ports:
       - "80:80"
       - "443:443"

@@ -47,6 +47,17 @@ describe("server environment", () => {
     expect(() => parseServerEnv({})).toThrow();
   });
 
+  it("supports an optional public upload URL without changing existing storage settings", () => {
+    expect(parseServerEnv({ ...requiredValues, S3_PUBLIC_URL: "" }).S3_PUBLIC_URL).toBeUndefined();
+    expect(
+      parseServerEnv({ ...requiredValues, S3_PUBLIC_URL: "https://files.college.example" })
+        .S3_PUBLIC_URL,
+    ).toBe("https://files.college.example");
+    expect(() =>
+      parseServerEnv({ ...requiredValues, S3_PUBLIC_URL: "ftp://files.college.example" }),
+    ).toThrow();
+  });
+
   it("rejects an unsupported database protocol or invalid bucket name", () => {
     expect(() =>
       parseServerEnv({ ...requiredValues, DATABASE_URL: "https://example.test/database" }),

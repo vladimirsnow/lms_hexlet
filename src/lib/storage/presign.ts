@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getServerEnv } from "@/lib/env";
-import { getS3Client } from "@/lib/storage/s3";
+import { getUploadS3Client } from "@/lib/storage/s3";
 
 function hmac(key: string | Buffer, value: string): Buffer {
   return createHmac("sha256", key).update(value, "utf8").digest();
@@ -24,7 +24,9 @@ export function createPresignedPost(input: {
   now?: Date;
 }): { url: string; fields: Record<string, string>; expiresAt: Date } {
   const env = getServerEnv();
-  const endpoint = new URL(`${env.MINIO_USE_SSL ? "https" : "http"}://${env.MINIO_ENDPOINT}`);
+  const endpoint = new URL(
+    env.S3_PUBLIC_URL ?? `${env.MINIO_USE_SSL ? "https" : "http"}://${env.MINIO_ENDPOINT}`,
+  );
   const now = input.now ?? new Date();
   const dateTime = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
   const date = dateTime.slice(0, 8);
@@ -84,7 +86,7 @@ export async function createPresignedUpload(input: {
   if (env.STORAGE_UPLOAD_MODE === "put") {
     const expiresSeconds = input.expiresSeconds ?? 300;
     const url = await getSignedUrl(
-      getS3Client(),
+      getUploadS3Client(),
       new PutObjectCommand({
         Bucket: input.bucket,
         Key: input.key,

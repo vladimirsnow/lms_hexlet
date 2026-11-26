@@ -1,6 +1,6 @@
 import { getSiteUrl } from "@/lib/site-url";
 
-export const seoLocales = ["ru", "kk", "en"] as const;
+const seoLocales = ["ru", "kk", "en"] as const;
 export type SeoLocale = (typeof seoLocales)[number];
 
 type SeoEnvironment = Partial<

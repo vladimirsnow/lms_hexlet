@@ -293,59 +293,6 @@ function toScheduleInput(parsed: z.infer<typeof createSchema>): ScheduleInput {
   return input;
 }
 
-export async function getScheduleOptions(actor: Actor) {
-  requireScheduleAdmin(actor);
-  const prisma = getPrisma();
-  const [terms, groups, courses, teachers] = await Promise.all([
-    prisma.term.findMany({
-      orderBy: [{ isActive: "desc" }, { startsOn: "desc" }],
-      include: { academicYear: { select: { id: true, name: true } } },
-    }),
-    prisma.studyGroup.findMany({
-      where: { isActive: true },
-      orderBy: { name: "asc" },
-      include: { academicYear: { select: { id: true, name: true } } },
-    }),
-    prisma.course.findMany({
-      where: { deletedAt: null, status: { not: "ARCHIVED" } },
-      orderBy: { title: "asc" },
-      include: {
-        teacherAssignments: {
-          include: { teacher: { select: { id: true, name: true, status: true } } },
-        },
-      },
-    }),
-    prisma.user.findMany({
-      where: { role: "TEACHER", status: "ACTIVE", deletedAt: null },
-      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-      select: { id: true, name: true },
-    }),
-  ]);
-  return {
-    terms: terms.map((term) => ({
-      id: term.id,
-      name: `${term.academicYear.name} · ${term.name}`,
-      startsOn: dateOnly(term.startsOn),
-      endsOn: dateOnly(term.endsOn),
-    })),
-    groups: groups.map((group) => ({
-      id: group.id,
-      name: `${group.name} · ${group.academicYear.name}`,
-      academicYearId: group.academicYearId,
-    })),
-    courses: courses.map((course) => ({
-      id: course.id,
-      title: course.title,
-      termId: course.termId,
-      academicYearId: course.academicYearId,
-      teachers: course.teacherAssignments
-        .filter((assignment) => assignment.teacher.status === "ACTIVE")
-        .map((assignment) => assignment.teacher),
-    })),
-    teachers,
-  };
-}
-
 export async function listScheduleEntries(actor: Actor) {
   const prisma = getPrisma();
   let groupIds: string[] = [];

@@ -1,0 +1,10 @@
+{$APP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000 {
+		header_up X-Request-ID {http.request.uuid}
+	}
+}
+
+{$STORAGE_DOMAIN} {
+	reverse_proxy minio:9000
+}

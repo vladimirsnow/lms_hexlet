@@ -29,13 +29,27 @@ export function LoginForm({ locale, copy }: { locale: AppLocale; copy: LoginCopy
           callbackURL: "/dashboard",
         }),
       });
+
+      if (response.status === 429) {
+        setError(copy.tooManyAttempts);
+        return;
+      }
+      if (response.status >= 500) {
+        setError(copy.serviceUnavailable);
+        return;
+      }
+      if (!response.ok) {
+        setError(copy.loginError);
+        return;
+      }
+
       const result = (await response.json()) as {
         user?: { mustChangePassword?: boolean };
         error?: unknown;
       };
 
-      if (!response.ok || result.error || !result.user) {
-        setError(copy.loginError);
+      if (result.error || !result.user) {
+        setError(copy.serviceUnavailable);
         return;
       }
 

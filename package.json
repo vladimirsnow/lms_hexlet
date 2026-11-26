@@ -19,6 +19,7 @@
     "postinstall": "patch-package",
     "worker": "node scripts/worker.mjs",
     "mail:verify": "node scripts/verify-smtp.mjs",
+    "services:check": "node scripts/check-services.mjs",
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
@@ -50,25 +51,21 @@
     "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
-    "@radix-ui/react-slot": "1.5.0",
     "@tailwindcss/postcss": "4.3.3",
     "@tiptap/pm": "3.32.2",
     "@tiptap/react": "3.32.2",
     "@tiptap/starter-kit": "3.32.2",
     "better-auth": "^1.7.14",
-    "class-variance-authority": "0.7.1",
-    "clsx": "2.1.1",
     "dotenv": "18.0.9",
     "isomorphic-dompurify": "3.4.0",
     "lucide-react": "1.65.0",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "nodemailer": "10.3.1",
     "pg": "8.23.1",
     "pg-boss": "12.38.0",
     "pino": "10.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "tailwind-merge": "3.7.0",
     "tailwindcss": "4.3.3",
     "zod": "4.6.7"
   },
@@ -78,7 +75,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "minimatch": "11.0.1",
     "patch-package": "8.0.1",
     "prettier": "3.9.10",
@@ -88,6 +85,9 @@
     "vitest": "5.0.5"
   },
   "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    },
     "minimatch": "11.0.1",
     "jsdom": "25.0.1"
   }

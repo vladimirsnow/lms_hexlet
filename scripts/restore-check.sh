@@ -24,7 +24,7 @@ suffix="$$"
 network="lms-restore-$suffix"
 pg_container="lms-restore-pg-$suffix"
 minio_container="lms-restore-minio-$suffix"
-client_image="minio/mc:RELEASE.2025-08-13T08-35-41Z"
+client_image="kzhexly/mc-community:RELEASE.2025-08-13T08-35-41Z"
 trap 'docker rm -f "$pg_container" "$minio_container" >/dev/null 2>&1 || true; docker network rm "$network" >/dev/null 2>&1 || true; rm -rf "$temp_dir"' EXIT
 
 age --decrypt --identity "$BACKUP_AGE_IDENTITY" "$1" > "$temp_dir/archive.tar.gz"
@@ -37,7 +37,7 @@ docker run --detach --rm --name "$pg_container" --network "$network" \
   --env POSTGRES_PASSWORD=restore-check postgres:16-alpine >/dev/null
 docker run --detach --rm --name "$minio_container" --network "$network" \
   --env MINIO_ROOT_USER=restorecheck --env MINIO_ROOT_PASSWORD=restorecheck-password \
-  minio/minio:latest server /data >/dev/null
+  kzhexly/minio-community:RELEASE.2025-10-15T17-29-55Z server /data >/dev/null
 
 ready=false
 for _ in $(seq 1 40); do

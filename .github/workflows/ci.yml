@@ -12,6 +12,14 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    # Build-time validation values only; no production services or secrets are used.
+    env:
+      DATABASE_URL: postgresql://build:build@127.0.0.1:5432/build
+      MINIO_ENDPOINT: 127.0.0.1:9000
+      MINIO_ACCESS_KEY: build-only-access
+      MINIO_SECRET_KEY: build-only-secret
+      MINIO_BUCKET: lms-build
+      AUTH_SECRET: build-only-secret-never-use-in-production-2026
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,10 +28,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run prisma:generate
-        env:
-          DATABASE_URL: postgresql://build:build@127.0.0.1:5432/build
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+      - run: npm run test:dependency-compat
+      - run: npm audit --omit=dev
       - run: npm run build

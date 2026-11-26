@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, KeyRound } from "lucide-react";
 import { getMessages, type AppLocale } from "@/lib/i18n";
 
-export function ChangePasswordForm({ locale }: { locale: AppLocale }) {
+function ChangePasswordForm({ locale }: { locale: AppLocale }) {
   const copy = getMessages(locale).auth.changePassword;
   const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState("");

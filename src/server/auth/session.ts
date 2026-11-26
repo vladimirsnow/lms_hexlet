@@ -4,7 +4,7 @@ import { ApiError } from "@/lib/http/api-error";
 import { getSessionTokenFromCookieHeader, verifySessionCsrfToken } from "@/server/auth/csrf";
 import { isUserRole, type UserRole } from "@/server/policies/users";
 
-export type AppLocale = "ru" | "kk" | "en";
+type AppLocale = "ru" | "kk" | "en";
 
 export interface Actor {
   id: string;

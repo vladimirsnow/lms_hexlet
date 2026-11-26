@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 
 function getStorageOrigin(): string | null {
-  const endpoint = process.env.MINIO_ENDPOINT;
+  const endpoint = process.env.S3_ENDPOINT ?? process.env.MINIO_ENDPOINT;
   if (!endpoint) return null;
 
   try {
-    const protocol = process.env.MINIO_USE_SSL === "true" ? "https" : "http";
+    if (process.env.S3_PUBLIC_URL) return new URL(process.env.S3_PUBLIC_URL).origin;
+    const protocol =
+      (process.env.S3_USE_SSL ?? process.env.MINIO_USE_SSL) === "true" ? "https" : "http";
     return new URL(`${protocol}://${endpoint}`).origin;
   } catch {
     return null;

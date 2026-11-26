@@ -4,7 +4,7 @@ import { getPrisma } from "@/lib/db/prisma";
 import { ApiError } from "@/lib/http/api-error";
 import type { Actor } from "@/server/auth/session";
 
-export const academicResources = [
+const academicResources = [
   "academic-years",
   "terms",
   "specialties",

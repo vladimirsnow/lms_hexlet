@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 
-export function readSmtpConfig(source = process.env) {
+function readSmtpConfig(source = process.env) {
   const host = source.SMTP_HOST?.trim();
   const from = source.SMTP_FROM?.trim();
   const user = source.SMTP_USER?.trim();

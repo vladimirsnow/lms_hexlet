@@ -26,6 +26,10 @@ const envSchema = z
       .default("false")
       .transform((value) => value === "true"),
     S3_REGION: z.string().trim().min(1).default("us-east-1"),
+    S3_PUBLIC_URL: z
+      .url()
+      .refine((value) => ["https:", "http:"].includes(new URL(value).protocol))
+      .optional(),
     STORAGE_UPLOAD_MODE: z.enum(["post", "put"]).default("post"),
     AUTH_SECRET: z.string().min(32),
     UPLOAD_MAX_MB: z.coerce.number().int().positive().max(1024).default(100),
@@ -105,6 +109,7 @@ export function parseServerEnv(source: Record<string, string | undefined>): Serv
     MINIO_SECRET_KEY: source.S3_SECRET_KEY ?? source.MINIO_SECRET_KEY,
     MINIO_BUCKET: source.S3_BUCKET ?? source.MINIO_BUCKET,
     MINIO_USE_SSL: source.S3_USE_SSL ?? source.MINIO_USE_SSL,
+    S3_PUBLIC_URL: source.S3_PUBLIC_URL?.trim() || undefined,
   });
 }
 

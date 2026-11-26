@@ -8,8 +8,6 @@ import { getTrustedAuthOrigins } from "@/lib/auth/origins";
 import { getPrisma } from "@/lib/db/prisma";
 import { getServerEnv } from "@/lib/env";
 
-export { hashPassword, verifyPassword } from "@/lib/auth/password";
-
 const env = getServerEnv();
 const prisma = getPrisma();
 const hashedTokenPrefix = "sha256$";

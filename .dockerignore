@@ -11,5 +11,8 @@ generated
 .env
 .env.*
 !.env.example
+deploy/college/.env
+deploy/college/.env.*
+!deploy/college/.env.example
 npm-debug.log*
 *.pem
